@@ -1,0 +1,13 @@
+{
+  "appId": "com.core6529staging.app",
+  "appName": "6529 Staging",
+  "server": {
+    "url": "https://staging.6529.io"
+  },
+  "android": {
+    "scheme": "mobileStaging6529"
+  },
+  "ios": {
+    "scheme": "mobileStaging6529"
+  }
+}

@@ -1,0 +1,8 @@
+<resources>
+    <string name="reader_wave">Open this Wave with the current account? This request expires shortly.</string>
+    <string name="reader_post">Open post %1$s in this Wave with the current account? This request expires shortly.</string>
+    <string name="reader_open">Open Wave</string>
+    <string name="reader_expired">Request expired. Open Notifications to try again.</string>
+    <string name="reader_continue">Continue to Wave request</string>
+    <string name="reader_unavailable">Request unavailable. Open Notifications to try again.</string>
+</resources>

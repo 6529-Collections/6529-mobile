@@ -1,0 +1,458 @@
+name: E2EE web view check
+
+# Runs the real shell in an iOS Simulator and an Android emulator against the
+# live site and checks, inside the app's web view, what encrypted messages
+# (E2EE) and signed messages need: WebAssembly under the site's CSP (a
+# minimal module and the site's OpenMLS module), IndexedDB that survives an
+# app restart (including non-extractable CryptoKeys), Web Locks,
+# BroadcastChannel and WebCrypto Ed25519, plus the
+# mobile6529://navigate/messages/encrypted deep link while running and on a
+# cold start. See scripts/ci/e2ee-webview-check/.
+#
+# Probe changes are CI-only: the iOS job appends a probe hook to
+# AppBridgeViewController.swift on the runner (patch_ios.py), and the
+# Android job uses a debug APK, whose web view Capacitor makes debuggable.
+# Nothing is committed and the store builds are unchanged. The probe signs
+# in to nothing and posts nothing; it uses a throwaway IndexedDB database
+# that it deletes again.
+#
+# Jobs fail only when something that should work fails on the latest iOS
+# runtime or the current Android emulator. The iOS 16.4 job (manual runs
+# only) is informational.
+
+on:
+  pull_request:
+    paths:
+      - "scripts/ci/e2ee-webview-check/**"
+      - ".github/workflows/e2ee-webview-check.yml"
+  workflow_dispatch:
+    inputs:
+      ios_legacy:
+        description: Also try an iOS 16.4 simulator runtime (informational, downloads the runtime)
+        type: boolean
+        default: true
+      android_apis:
+        description: Android emulator API levels, as a JSON list (google_apis x86_64 images)
+        type: string
+        default: '["35", "36"]'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2ee-webview-check-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  SITE: https://6529.io
+  DEEP_LINK: mobile6529://navigate/messages/encrypted
+  BUNDLE_ID: com.core6529.app
+  # Used only when the module cannot be found in the site's bundle.
+  E2EE_WASM_PATH: /e2ee/mls-wasm-c5dc4d96a05d6406.wasm
+
+jobs:
+  runner-contracts:
+    name: Probe runner regression checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Check runner evidence contracts
+        run: |
+          node --test scripts/ci/e2ee-webview-check/android_run.test.mjs
+          python3 -B -m unittest discover -s scripts/ci/e2ee-webview-check -p 'test_*.py'
+
+  ios-build:
+    name: iOS simulator build (with probe hook)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Select the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install packages
+        run: npm ci --ignore-scripts
+
+      - name: Add the probe hook (CI only)
+        run: |
+          python3 scripts/ci/e2ee-webview-check/patch_ios.py "$GITHUB_WORKSPACE"
+          git diff --stat
+          mkdir -p www
+          if [ ! -f www/index.html ]; then
+            printf '<!doctype html><title>6529</title>\n' > www/index.html
+          fi
+
+      - name: Sync the iOS project
+        run: npx cap sync ios
+
+      # Signed to run locally ("-"), not unsigned: an unsigned simulator app
+      # has no entitlements, so its keychain calls fail with
+      # errSecMissingEntitlement (-34018). WebKit keeps the key that wraps
+      # CryptoKeys stored in IndexedDB in the app's keychain, so storing a
+      # key would fail for a reason a signed store build does not have. With
+      # the team set, Xcode links the app's entitlements plus its application
+      # identifier into the simulator binary, as a profile would grant them.
+      - name: Build for the simulator
+        env:
+          TEAM_ID: 4962266Y3D
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace -scheme mobile6529 \
+            -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" \
+            PROVISIONING_PROFILE_SPECIFIER= build \
+            | tail -n 40
+          echo "Simulator entitlements linked into the app:"
+          find "$RUNNER_TEMP/dd/Build/Intermediates.noindex" -name '*.app-Simulated.xcent' -print -exec plutil -p {} \;
+          APP=$(find "$RUNNER_TEMP/dd/Build/Products/Debug-iphonesimulator" -maxdepth 1 -name '*.app' | head -1)
+          codesign --verify --verbose "$APP"
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/ios-sim-app.zip"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: e2ee-ios-sim-app
+          path: ${{ runner.temp }}/ios-sim-app.zip
+          if-no-files-found: error
+          retention-days: 7
+
+  ios:
+    name: iOS simulator (latest runtime)
+    needs: ios-build
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2ee-ios-sim-app
+          path: ${{ runner.temp }}/app
+
+      - name: Select the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE/Contents/Developer"
+          xcodebuild -version
+
+      - name: Find the site's OpenMLS module
+        run: python3 -I scripts/ci/e2ee-webview-check/find_wasm.py "$SITE" "$RUNNER_TEMP/wasm.json"
+
+      - name: Boot the newest iPhone simulator
+        run: |
+          read -r UDID RUNTIME DEVICE <<< "$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          def version(key):
+              return [int(p) for p in key.rsplit(".", 1)[-1].split("-")[1:] if p.isdigit()]
+          for runtime in sorted((k for k in devices if ".iOS-" in k), key=version, reverse=True):
+              for device in devices[runtime]:
+                  if device["name"].startswith("iPhone"):
+                      name = "iOS " + ".".join(str(p) for p in version(runtime))
+                      print(device["udid"], name.replace(" ", "_"), device["name"].replace(" ", "_"))
+                      sys.exit(0)
+          sys.exit(1)
+          ')"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          echo "RUNTIME=${RUNTIME//_/ }" >> "$GITHUB_ENV"
+          echo "DEVICE=${DEVICE//_/ }" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          ditto -x -k "$RUNNER_TEMP/app/ios-sim-app.zip" "$RUNNER_TEMP/app"
+          APP=$(find "$RUNNER_TEMP/app" -maxdepth 1 -name '*.app' | head -1)
+          xcrun simctl install "$UDID" "$APP"
+
+      - name: Run the checks in the app
+        run: |
+          python3 -I scripts/ci/e2ee-webview-check/ios_run.py \
+            --udid "$UDID" --bundle-id "$BUNDLE_ID" \
+            --probe scripts/ci/e2ee-webview-check/probe.js \
+            --wasm "$RUNNER_TEMP/wasm.json" --deep-link "$DEEP_LINK" --site "$SITE" \
+            --runtime "$RUNTIME" --device "$DEVICE" \
+            --out "$RUNNER_TEMP/out/results.json" --artifacts "$RUNNER_TEMP/out"
+
+      - name: Report
+        run: |
+          python3 -I scripts/ci/e2ee-webview-check/report.py "$RUNNER_TEMP/out/results.json" \
+            --profile current --enforce --markdown "$RUNNER_TEMP/out/summary.md"
+
+      - name: Show the app log
+        if: always()
+        run: grep -h -E "e2ee-probe|Opening launch link|Loading app|WebView load|error" "$RUNNER_TEMP"/out/app-*.log | tail -n 60 || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: e2ee-webview-check-ios-latest
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  ios-legacy:
+    name: iOS simulator (16.4, informational)
+    if: github.event_name == 'workflow_dispatch' && inputs.ios_legacy
+    needs: ios-build
+    runs-on: macos-15
+    timeout-minutes: 75
+    env:
+      LEGACY_IOS: "16.4"
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: e2ee-ios-sim-app
+          path: ${{ runner.temp }}/app
+
+      - name: Install the iOS 16.4 simulator runtime
+        id: runtime
+        continue-on-error: true
+        timeout-minutes: 45
+        run: |
+          xcodebuild -version
+          find_runtime() {
+            xcrun simctl list runtimes -j | python3 -c '
+          import json, os, sys
+          want = os.environ["LEGACY_IOS"]
+          for runtime in json.load(sys.stdin)["runtimes"]:
+              is_ios = ".iOS-" in runtime.get("identifier", "")
+              if is_ios and runtime.get("version", "").startswith(want) and runtime.get("isAvailable"):
+                  print(runtime["identifier"])
+                  break
+          '
+          }
+          ID=$(find_runtime)
+          if [ -z "$ID" ]; then
+            echo "Trying xcodes runtimes install"
+            xcodes runtimes install "iOS $LEGACY_IOS" || echo "xcodes could not install it"
+            ID=$(find_runtime)
+          fi
+          if [ -z "$ID" ]; then
+            echo "Trying xcodebuild -downloadPlatform"
+            xcodebuild -downloadPlatform iOS -buildVersion "$LEGACY_IOS" || echo "xcodebuild could not download it"
+            ID=$(find_runtime)
+          fi
+          xcrun simctl list runtimes
+          if [ -z "$ID" ]; then
+            echo "::warning title=iOS $LEGACY_IOS runtime::The iOS $LEGACY_IOS simulator runtime could not be installed on this runner."
+            exit 1
+          fi
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: Boot an iPhone on iOS 16.4
+        if: steps.runtime.outcome == 'success'
+        env:
+          RUNTIME_ID: ${{ steps.runtime.outputs.id }}
+        run: |
+          DEVICE_TYPE=com.apple.CoreSimulator.SimDeviceType.iPhone-14
+          UDID=$(xcrun simctl create "E2EE probe iPhone 14" "$DEVICE_TYPE" "$RUNTIME_ID")
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b
+          ditto -x -k "$RUNNER_TEMP/app/ios-sim-app.zip" "$RUNNER_TEMP/app"
+          APP=$(find "$RUNNER_TEMP/app" -maxdepth 1 -name '*.app' | head -1)
+          xcrun simctl install "$UDID" "$APP"
+
+      - name: Find the site's OpenMLS module
+        if: steps.runtime.outcome == 'success'
+        run: python3 -I scripts/ci/e2ee-webview-check/find_wasm.py "$SITE" "$RUNNER_TEMP/wasm.json"
+
+      - name: Run the checks in the app
+        if: steps.runtime.outcome == 'success'
+        run: |
+          python3 -I scripts/ci/e2ee-webview-check/ios_run.py \
+            --udid "$UDID" --bundle-id "$BUNDLE_ID" \
+            --probe scripts/ci/e2ee-webview-check/probe.js \
+            --wasm "$RUNNER_TEMP/wasm.json" --deep-link "$DEEP_LINK" --site "$SITE" \
+            --runtime "iOS $LEGACY_IOS" --device "iPhone 14" \
+            --out "$RUNNER_TEMP/out/results.json" --artifacts "$RUNNER_TEMP/out"
+
+      - name: Report
+        if: steps.runtime.outcome == 'success'
+        run: |
+          python3 -I scripts/ci/e2ee-webview-check/report.py "$RUNNER_TEMP/out/results.json" \
+            --profile legacy --markdown "$RUNNER_TEMP/out/summary.md"
+
+      - name: Report a missing runtime
+        if: steps.runtime.outcome != 'success'
+        run: |
+          {
+            echo "### E2EE web view check: iOS $LEGACY_IOS"
+            echo
+            echo "The iOS $LEGACY_IOS simulator runtime could not be installed on this runner, so nothing ran. See the step log."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: e2ee-webview-check-ios-16.4
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  android:
+    name: Android emulator (API ${{ matrix.api }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ${{ fromJSON(inputs.android_apis || '["35", "36"]') }}
+    env:
+      API_LEVEL: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # Capacitor 8 compiles with Java 21 (android/app/capacitor.build.gradle).
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - name: Install packages
+        run: npm ci --ignore-scripts
+
+      - name: Sync the Android project
+        run: |
+          mkdir -p www
+          if [ ! -f www/index.html ]; then
+            printf '<!doctype html><title>6529</title>\n' > www/index.html
+          fi
+          npx cap sync android
+
+      - name: Build the debug APK
+        working-directory: android
+        run: |
+          ./gradlew --no-daemon :app:assembleProductionDebug > "$RUNNER_TEMP/gradle.log" 2>&1 || { tail -n 80 "$RUNNER_TEMP/gradle.log"; exit 1; }
+          tail -n 5 "$RUNNER_TEMP/gradle.log"
+          ls -la app/build/outputs/apk/production/debug/
+
+      - name: Find the site's OpenMLS module
+        run: python3 -I scripts/ci/e2ee-webview-check/find_wasm.py "$SITE" "$RUNNER_TEMP/wasm.json"
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          ls -la /dev/kvm
+
+      - name: Start the emulator (API ${{ env.API_LEVEL }}, google_apis)
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          AVDMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager"
+          IMAGE="system-images;android-${API_LEVEL};google_apis;x86_64"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install emulator platform-tools "$IMAGE" > "$RUNNER_TEMP/sdkmanager.log" 2>&1 || { tail -n 40 "$RUNNER_TEMP/sdkmanager.log"; exit 1; }
+          "$SDKMANAGER" --list_installed | grep -E "emulator|system-images" || true
+          # The runner disk has about 7 GB left after the build; the emulator
+          # wants room for its data partition plus a margin. Remove toolchains
+          # this job does not use.
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/local/share/boost \
+            "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}/CodeQL" || true
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          df -h "$ANDROID_AVD_HOME"
+          echo no | "$AVDMANAGER" create avd -n e2ee-probe -k "$IMAGE" -d pixel_6 --force \
+            || echo no | "$AVDMANAGER" create avd -n e2ee-probe -k "$IMAGE" --force
+          CONFIG="$ANDROID_AVD_HOME/e2ee-probe.avd/config.ini"
+          for setting in hw.ramSize=4096 hw.cpu.ncore=2 hw.keyboard=yes disk.dataPartition.size=4G; do
+            sed -i "/^${setting%%=*}[ =]/d" "$CONFIG"
+            echo "$setting" >> "$CONFIG"
+          done
+          grep -E "^(hw.ramSize|hw.cpu.ncore|disk.dataPartition.size|image.sysdir)" "$CONFIG"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd e2ee-probe -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -camera-back none -camera-front none \
+            -accel on -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          ADB="$ANDROID_HOME/platform-tools/adb"
+          timeout 300 "$ADB" wait-for-device || { tail -n 60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          for _ in $(seq 1 120); do
+            if [ "$("$ADB" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              break
+            fi
+            sleep 5
+          done
+          [ "$("$ADB" shell getprop sys.boot_completed | tr -d '\r')" = "1" ] || { tail -n 60 "$RUNNER_TEMP/emulator.log"; exit 1; }
+          # Newer images can restart system services for a while after
+          # boot_completed; wait until the package and activity services
+          # answer three times in a row.
+          steady=0
+          for _ in $(seq 1 60); do
+            if "$ADB" shell pm path android > /dev/null 2>&1 \
+              && "$ADB" shell service check activity 2>/dev/null | grep -q ": found"; then
+              steady=$((steady + 1))
+            else
+              steady=0
+            fi
+            [ "$steady" -ge 3 ] && break
+            sleep 10
+          done
+          echo "system services steady for $steady checks"
+          "$ADB" shell settings put global window_animation_scale 0
+          "$ADB" shell settings put global transition_animation_scale 0
+          "$ADB" shell settings put global animator_duration_scale 0
+          "$ADB" shell input keyevent 82 || true
+          "$ADB" shell getprop ro.build.version.release
+          "$ADB" shell dumpsys webviewupdate | grep -i "WebView package" || true
+
+      - name: Run the checks in the app
+        run: |
+          node scripts/ci/e2ee-webview-check/android_run.mjs \
+            --apk android/app/build/outputs/apk/production/debug/app-production-debug.apk \
+            --probe scripts/ci/e2ee-webview-check/probe.js \
+            --wasm "$RUNNER_TEMP/wasm.json" --deep-link "$DEEP_LINK" --site "$SITE" \
+            --out "$RUNNER_TEMP/out/results.json" --artifacts "$RUNNER_TEMP/out"
+
+      - name: Report
+        run: |
+          python3 -I scripts/ci/e2ee-webview-check/report.py "$RUNNER_TEMP/out/results.json" \
+            --profile current --enforce --markdown "$RUNNER_TEMP/out/summary.md"
+
+      - name: Collect the emulator log
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: e2ee-webview-check-android-${{ matrix.api }}
+          path: ${{ runner.temp }}/out/
+          if-no-files-found: ignore
+          retention-days: 14

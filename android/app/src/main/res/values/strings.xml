@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8' ?>
+<resources>
+    <string name="app_name">6529 Mobile</string>
+    <string name="title_activity_main">6529 Mobile</string>
+    <string name="package_name">com.core6529.app</string>
+    <string name="custom_url_scheme">com.core6529.app</string>
+</resources>
