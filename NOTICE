@@ -6,5 +6,5 @@ Section 6 reserves the 6529 name, glyph and other trademarks. A build
 from this source carries no endorsement from 6529.
 
 Dependencies retain their own licenses. The hosted website and the optional
-6529 Core library are separate components. This repository contains neither
-the website bundle nor the Core binary.
+staging reader from 6529 Client are separate components. This repository
+contains neither the website bundle nor the reader binary.

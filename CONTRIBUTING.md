@@ -1,6 +1,20 @@
 # Contributing to 6529 Mobile
 
-Use the [build guide](README.md) to set up your platform. For security reports, use [the disclosure instructions](SECURITY.md). For other bugs, include your app version, OS version, steps, expected result and what happened. Use a simulator or test phone without a funded wallet.
+## Choose the repository
+
+A Wave can open at the wrong position because the app parsed the link incorrectly, the website routed it elsewhere or the selected account changed. Start by identifying which component made the decision.
+
+| Repository | Examples |
+| --- | --- |
+| [Mobile](README.md#source-guide) | App links on cold start, native permission requests, Capacitor plugins and build variants |
+| [Web](https://github.com/6529-Collections/6529seize-frontend) | Wave rendering, website navigation and the JavaScript that calls installed plugins |
+| [Client](https://github.com/6529-Collections/6529-client) | Account selection and destination checks in the [staging reader](docs/reader.md) |
+
+When a change spans repositories, link the pull requests and explain what happens when the website updates before the app.
+
+## Reproduce the problem
+
+Use the [build guide](README.md#build-the-app) to set up your platform. For security reports, use [the disclosure instructions](SECURITY.md). For other bugs, include the app version, OS version, environment, website revision if known, steps, expected result and what happened. Say whether the app was already open. Use a simulator or test phone without a funded wallet.
 
 ## Test a change
 

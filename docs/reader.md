@@ -1,0 +1,101 @@
+# Checking a Wave notification with 6529 Client
+
+A notification can stay on a phone for hours. By the time the user taps it, they may have switched profiles or lost access to the Wave. The experimental reader checks whether the current account can open that particular destination and asks for consent before the app navigates.
+
+The word *reader* refers to the native code that makes this decision. The website renders the conversation. Neither the experiment nor the ordinary app provides a local copy of a Wave for offline reading.
+
+## Where the code lives
+
+Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/crates/mobile/Cargo.toml) depends on `client-core` in the same repository. The `core6529_` names in the C interface remain for compatibility. Both functions come from 6529 Client.
+
+```mermaid
+sequenceDiagram
+    participant App as Native app
+    participant Rust as 6529 Client
+    participant API as Staging service
+    App->>Rust: Match the tap to the active account
+    Rust->>API: Check access to the Wave and position
+    API-->>Rust: Return the destination
+    Rust-->>App: Ask for consent
+    alt User agrees and the same view is active
+        App->>Rust: Confirm
+        Rust->>API: Recheck access
+        API-->>Rust: Return the current decision
+        Rust-->>App: Allow navigation only if both checks agree
+    else Account changes or user declines
+        App->>Rust: Cancel the operation
+    end
+```
+
+The host must provide a saved account, a notification it owns and callbacks for changes to the foreground view and session. On Android, [StageWaveApplication](../android/app/src/stagingDebug/java/com/core6529/app/StageWaveApplication.java) accepts an account provider before the first activity starts. Without one, the app leaves taps on the usual path and never loads the library. Packaging the library gives the app no account or staging access.
+
+### Time available for consent
+
+The [Android reader](../android/app/src/stagingDebug/java/com/core6529/app/WaveReader.java) and [iOS consent state](../ios/App/App/ReaderConsentState.swift) allow ten seconds from the tap. They require at least four seconds to remain before offering the prompt. The two network requests and the user's decision share the same window. A slow response can prevent the prompt from appearing or cause a confirmation to expire after the user agrees.
+
+This is a limitation of the experiment. A production design needs to give people time to read and respond, including with a screen reader, and check account and destination freshness again when they finish.
+
+## Build the Android bridge
+
+This example targets an x86_64 emulator on a Linux x86_64 build host. It uses [Client revision b345593](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md) to reproduce the experiment. Mobile has no automatic dependency on this revision. The [ordinary build](../README.md#build-the-app) needs neither Rust nor a Client checkout.
+
+Start in the Mobile repository with the Android prerequisites installed. Set `ANDROID_NDK_HOME` to the Android NDK directory (tested with 28.2.13676358). Install Rust through rustup and follow [Client's build instructions](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/README.md#build-and-try-it). Use an empty sibling directory for the Client checkout.
+
+```sh
+set -eu
+mobile="$PWD"
+npm ci --ignore-scripts
+npm run prepare:android
+git clone https://github.com/6529-Collections/6529-client.git ../6529-client
+cd ../6529-client
+git checkout --detach b345593376787b00b8c2cf2f7e61ddfb85a6e353
+rustup target add x86_64-linux-android
+toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
+export CC_x86_64_linux_android="$toolchain/x86_64-linux-android26-clang"
+export AR_x86_64_linux_android="$toolchain/llvm-ar"
+export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$CC_x86_64_linux_android"
+export CARGO_TARGET_DIR="$PWD/target"
+cargo build --locked --release -p client-mobile --target x86_64-linux-android
+archive="$CARGO_TARGET_DIR/x86_64-linux-android/release/libclient_mobile.a"
+```
+
+Link the archive into the [JNI wrapper](../android/app/src/stagingDebug/cpp/reader.c) and build both debug variants. Run these commands in the same shell.
+
+```sh
+cd "$mobile/android"
+cpp=app/src/stagingDebug/cpp
+out=app/build/readerJni/x86_64
+mkdir -p "$out"
+"$CC_x86_64_linux_android" -shared -fPIC "$cpp/reader.c" "$archive" \
+  -Wl,--version-script="$cpp/reader.map" -Wl,--no-undefined \
+  -ldl -llog -lm -o "$out/libseize_reader.so"
+"$toolchain/llvm-nm" -D --defined-only "$out/libseize_reader.so" | grep StageWaveReader
+./gradlew -PstagingReader=true :app:assembleStagingDebug :app:assembleProductionDebug
+python3 - <<'PY'
+from pathlib import Path
+from zipfile import ZipFile
+
+for variant in ("staging", "production"):
+    apk, = Path("app/build/outputs/apk", variant, "debug").glob("*.apk")
+    with ZipFile(apk) as package:
+        found = [name for name in package.namelist() if "libseize_reader" in name]
+    print(variant, found)
+    expected = ["lib/x86_64/libseize_reader.so"] if variant == "staging" else []
+    if found != expected:
+        raise SystemExit(f"Unexpected reader packaging in {apk}")
+PY
+```
+
+The staging APK should contain `lib/x86_64/libseize_reader.so`. Production should print an empty list. The [Gradle project](../android/app/build.gradle) limits the extra library directory to staging debug. Keep generated archives and shared libraries out of Git.
+
+## iOS build settings
+
+The [Xcode project](../ios/App/App.xcodeproj/project.pbxproj) uses [DirectReader.h](../ios/App/App/DirectReader.h) in `Debug-Staging` when `SEIZE_STAGING_READER=YES`. Build `client-mobile` for the intended Apple target. A device and an Apple silicon simulator require different targets even though both use Arm processors.
+
+Xcode looks for the static library at `$(SRCROOT)/build/DirectReader/$(PLATFORM_NAME)/libclient_mobile.a`. Set `READER_ARCHIVE_YES` to use another path. The [public compile check](../scripts/ci/ios-origin-check/reader-compile.sh) substitutes a library that refuses requests. A passing check confirms that the Swift code builds against the interface. Testing a real account still requires the matching Rust archive and a native account provider.
+
+## What to test on a device
+
+With a dedicated staging account, open a notification for an accessible Wave and check the position after consent. Repeat with the prompt open while you change profiles, sign out or put the app in the background. A cancelled or stale operation must never open the previous account's destination. Check that declining the prompt does not give the same tap to another handler.
+
+See [Client's account and route tests](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md#run-the-tests) for the corresponding library checks. The [Mobile test guide](release-builds.md) covers the platform suites that run without an account.
