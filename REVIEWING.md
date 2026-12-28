@@ -11,6 +11,12 @@ Check how the change affects someone using the installed app. Compare production
 | Website changes | Exercise the affected flow against the corresponding website version. Check the iOS purchase restrictions. |
 | Build configuration | Compare the app identifier, scheme, site, user agent, icons and Firebase sample for both environments. Confirm the optional reader stays out of release builds. |
 
+## Check the account boundary
+
+For changes to the [staging reader](docs/reader.md), try an account switch while the consent prompt is open and again after approval but before navigation. A response for the old selection must never open a Wave in the new one. Repeat with a slow response and a cancelled prompt. Check ordinary notification handling in a build without the native provider.
+
+For [file actions](docs/plugins.md), verify both the source file and the final destination. Check whether the caller can tell a cancelled share from a failed import and whether a copy remains after the cache clears.
+
 ## Before merging
 
 Review CI output and any unresolved conversations on the latest revision. Check dependency and workflow changes against the expected platform requirements. Verify test coverage for failure paths. Keep sensitive evidence in the [security report](SECURITY.md).
