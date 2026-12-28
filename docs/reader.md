@@ -6,7 +6,7 @@ The word *reader* refers to the native code that makes this decision. The websit
 
 ## Where the code lives
 
-Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/crates/mobile/Cargo.toml) depends on `client-core` in the same repository.
+Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/crates/mobile/Cargo.toml) depends on `client-core` in the same repository.
 
 Client exports two C functions. `core6529_reader_matches_v1` compares the route to the pending tap. `core6529_reader_v2` lets the app poll for the prompt, confirm, collect the result or cancel. Both names retain their original prefix for compatibility.
 
@@ -33,27 +33,28 @@ The host must provide a saved account, a notification it owns and callbacks for 
 
 ### Time available for consent
 
-The [Android reader](../android/app/src/stagingDebug/java/com/core6529/app/WaveReader.java) and [iOS consent state](../ios/App/App/ReaderConsentState.swift) allow ten seconds from the tap. They require at least four seconds to remain before offering the prompt. The two network requests and the user's decision share the same window. A slow response can prevent the prompt from appearing or cause a confirmation to expire after the user agrees.
+Both platforms allow ten seconds from the tap for two network requests and the user's decision. [iOS](../ios/App/App/ReaderConsentState.swift) requires at least four seconds left to present the prompt. [Android](../android/app/src/stagingDebug/java/com/core6529/app/WaveReader.java) applies that minimum when the tap waits for the first page to load. On an already loaded page, [the Android test](../android/app/src/test/reader/com/core6529/app/WaveReaderTest.java) shows the prompt with five milliseconds left. A confirmation can expire even after the user agrees.
 
 This is a limitation of the experiment. A production design needs to give people time to read and respond, including with a screen reader, and check account and destination freshness again when they finish.
 
 ## Build the Android bridge
 
-This example targets an x86_64 emulator on a Linux x86_64 build host. It uses [Client revision b345593](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md) to reproduce the experiment. Mobile has no automatic dependency on this revision. The [ordinary build](../README.md#build-the-app) needs neither Rust nor a Client checkout.
+This example targets an x86_64 emulator on a Linux x86_64 build host. It uses [Client revision f818556](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/docs/mobile.md) to reproduce the experiment. Mobile has no automatic dependency on this revision. The [ordinary build](../README.md#build-the-app) needs neither Rust nor a Client checkout.
 
-Start in the Mobile repository with the Android prerequisites installed. Set `ANDROID_NDK_HOME` to the Android NDK directory (tested with 28.2.13676358). Install Rust through rustup and follow [Client's build instructions](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/README.md#build-and-try-it). Use an empty sibling directory for the Client checkout.
+Start in the Mobile repository with the Android prerequisites installed. Set `ANDROID_NDK_HOME` to the Android NDK directory (tested with 28.2.13676358). Install Rust through rustup and follow [Client's build instructions](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/README.md#build-and-try-it). Use an empty sibling directory for the Client checkout.
 
 The following script links the archive into the [JNI wrapper](../android/app/src/stagingDebug/cpp/reader.c) and checks both APKs. It runs in a separate shell so that a failed command stops the build and leaves your terminal open.
 
 ```sh
-sh -eu <<'BUILD'
+(
+set -eu
 : "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to the NDK directory}"
 mobile="$PWD"
 npm ci --ignore-scripts
 npm run prepare:android
 git clone https://github.com/6529-Collections/6529-client.git ../6529-client
 cd ../6529-client
-git checkout --detach b345593376787b00b8c2cf2f7e61ddfb85a6e353
+git checkout --detach f8185566a7c1abae548fe2560181e85b619f2232
 rustup target add x86_64-linux-android
 toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export CC_x86_64_linux_android="$toolchain/x86_64-linux-android26-clang"
@@ -89,7 +90,7 @@ for variant in ("staging", "production"):
     if found != expected:
         raise SystemExit(f"Unexpected reader packaging in {apk}")
 PY
-BUILD
+) </dev/null
 ```
 
 The staging APK should contain `lib/x86_64/libseize_reader.so`. Production should print an empty list. The [Gradle project](../android/app/build.gradle) limits the extra library directory to staging debug. Keep generated archives and shared libraries out of Git.
@@ -106,4 +107,4 @@ The [public compile check](../scripts/ci/ios-origin-check/reader-compile.sh) sub
 
 With a dedicated staging account, open a notification for an accessible Wave and check the position after consent. Repeat with the prompt open while you change profiles, sign out or put the app in the background. A cancelled or stale operation must never open the previous account's destination. Check that declining the prompt does not give the same tap to another handler.
 
-See [Client's account and route tests](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md#run-the-tests) for the corresponding library checks. The [Mobile test guide](release-builds.md) covers the platform suites that run without an account.
+See [Client's account and route tests](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/docs/mobile.md#run-the-tests) for the corresponding library checks. The [Mobile test guide](release-builds.md) covers the platform suites that run without an account.
