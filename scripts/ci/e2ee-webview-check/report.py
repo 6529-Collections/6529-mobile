@@ -148,6 +148,10 @@ deep_link = data.get("deepLink", "x://navigate/")
 link_path = "/" + deep_link.split("://", 1)[1].split("/", 1)[1]
 
 
+if link_path == "/messages/encrypted":
+    link_path = "/messages"
+
+
 def link_detail(step):
     paths = " -> ".join(str(p) for p in step.get("paths") or []) or "none reported"
     detail = f"location.pathname: {step.get('pathname')}; seen: {paths}"
@@ -167,7 +171,7 @@ delivered = warm.get("appUrlOpen")
 add(
     "warmLinkDelivered",
     "Deep link while the app runs reaches the page (App plugin appUrlOpen)",
-    any(str(url).startswith(deep_link) for url in delivered)
+    deep_link in delivered
     if delivered is not None
     else bool(warm.get("ok")),
     link_detail(warm) + ("" if delivered is not None else "; the probe's appUrlOpen records were not available"),
@@ -176,7 +180,7 @@ add(
 add(
     "warmLink",
     f"Deep link while the app runs: the site navigates to {link_path}",
-    bool(warm.get("ok")),
+    bool(warm.get("ok")) and warm.get("pathname") == link_path,
     link_detail(warm),
     app_only=True,
 )
@@ -206,7 +210,7 @@ cold = steps.get("coldLink") or {}
 add(
     "coldLink",
     f"Deep link on a cold start: the app opens {link_path}",
-    bool(cold.get("ok")) and (platform != "Android" or cold.get("launchUrl") == deep_link),
+    bool(cold.get("ok")) and cold.get("pathname") == link_path and (platform != "Android" or cold.get("launchUrl") == deep_link),
     link_detail(cold),
     app_only=True,
 )

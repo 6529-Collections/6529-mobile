@@ -48,6 +48,9 @@ with open(args.wasm, encoding="utf-8") as source:
     WASM = json.load(source)
 TOKEN = secrets.token_hex(12)
 LINK_PATH = "/" + args.deep_link.split("://", 1)[1].split("/", 1)[1] if "://" in args.deep_link else ""
+# The site redirects the former encrypted inbox to the unified inbox.
+if LINK_PATH == "/messages/encrypted":
+    LINK_PATH = "/messages"
 
 
 def simctl(*command, check=True, timeout=120):
@@ -142,7 +145,7 @@ def follow_link(label, start_index, timeout):
     target = wait_for(
         lambda r: r.get("kind") == "location"
         and r.get("label") == label
-        and str(r.get("pathname", "")).startswith(LINK_PATH),
+        and r.get("pathname") == LINK_PATH,
         timeout,
         start_index,
     )

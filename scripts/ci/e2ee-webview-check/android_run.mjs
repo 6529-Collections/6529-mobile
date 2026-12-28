@@ -45,7 +45,9 @@ const PACKAGE = args.package;
 const PORT = Number(args.port);
 const SITE = args.site.replace(/\/$/, "");
 const DEEP_LINK = args["deep-link"];
-const LINK_PATH = "/" + DEEP_LINK.split("://")[1].split("/").slice(1).join("/");
+// The site redirects the former encrypted inbox to the unified inbox.
+const inputPath = new URL(DEEP_LINK).pathname;
+const LINK_PATH = inputPath === "/messages/encrypted" ? "/messages" : inputPath;
 const PROBE = readFileSync(args.probe, "utf8");
 const WASM = JSON.parse(readFileSync(args.wasm, "utf8"));
 const TOKEN = randomBytes(12).toString("hex");
@@ -344,7 +346,7 @@ async function followLink(timeoutMs, coldStart = false) {
     if (path && paths[paths.length - 1] !== path) {
       paths.push(path);
     }
-    return path && path.startsWith(LINK_PATH) ? path : null;
+    return path === LINK_PATH ? path : null;
   }).catch(() => null);
   let pathname = seen;
   let delivered = null;
@@ -377,7 +379,7 @@ async function followLink(timeoutMs, coldStart = false) {
     cdp?.close();
   }
   return {
-    ok: Boolean(pathname && pathname.startsWith(LINK_PATH) && (!coldStart || launchUrl === DEEP_LINK)),
+    ok: Boolean(pathname === LINK_PATH && (!coldStart || launchUrl === DEEP_LINK)),
     pathname: pathname ?? paths[paths.length - 1] ?? null,
     paths,
     appUrlOpen: delivered,

@@ -42,6 +42,21 @@ class RunnerContracts(unittest.TestCase):
             with self.assertRaises(FirstPhaseReached):
                 namespace["run_steps"]()
 
+    def test_ios_waits_for_the_redirect_destination(self):
+        tree = ast.parse((DIRECTORY / "ios_run.py").read_text())
+        functions = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "follow_link"]
+        events = [{"kind": "location", "label": "cold", "pathname": path}
+                  for path in ("/messages/encrypted", "/messages/other", "/messages")]
+        namespace = {
+            "LINK_PATH": "/messages",
+            "records": lambda: events,
+            "wait_for": lambda check, *_: next((row for row in events if check(row)), None),
+        }
+        exec(compile(ast.Module(body=functions, type_ignores=[]), "ios_run.py", "exec"), namespace)
+        self.assertEqual(namespace["follow_link"]("cold", 0, 1)["pathname"], "/messages")
+        events.pop()
+        self.assertFalse(namespace["follow_link"]("cold", 0, 1)["ok"])
+
     def test_android_report_rejects_pathname_only_cold_link_success(self):
         first_keys = ["evalControl", "wasmMinimal", "wasmMls", "indexedDB", "cryptoKeyIndexedDB", "webLocks", "broadcastChannel", "ed25519", "ed25519IndexedDB"]
         second_keys = ["idbPersisted", "cryptoKeyPersisted", "ed25519KeyPersisted", "idbDeleted"]
@@ -55,8 +70,8 @@ class RunnerContracts(unittest.TestCase):
                     "checks": {key: {"ok": True} for key in first_keys},
                 },
                 "second": {"checks": {key: {"ok": True} for key in second_keys}},
-                "warmLink": {"ok": True, "appUrlOpen": [DEEP_LINK]},
-                "coldLink": {"ok": True, "pathname": "/messages/encrypted", "appUrlOpen": []},
+                "warmLink": {"ok": True, "pathname": "/messages", "appUrlOpen": [DEEP_LINK]},
+                "coldLink": {"ok": True, "pathname": "/messages", "appUrlOpen": []},
             },
         }
         with tempfile.TemporaryDirectory() as directory:

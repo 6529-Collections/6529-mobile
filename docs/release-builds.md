@@ -23,7 +23,7 @@ cd android
 
 ## WebView checks
 
-The [WebView workflow](../.github/workflows/e2ee-webview-check.yml) runs on changes to its test files or by manual dispatch. It checks browser capabilities for encrypted messages and verifies cold and warm deep links on Android emulators and the iOS simulator. It uses the live website without signing in or sending messages. A failed check can depend on the website or the runtime. Include both versions when reporting it.
+The [WebView workflow](../.github/workflows/e2ee-webview-check.yml) runs on changes to its test files or by manual dispatch. It checks browser capabilities for encrypted messages and verifies cold and warm deep links on Android emulators and the iOS simulator. The test opens the existing link to `/messages/encrypted` and checks that the website redirects to the unified inbox at `/messages`. A cold Android launch also needs the original native URL. It uses the live website without signing in or sending messages. A failed check can depend on the website or the runtime. Include both versions when reporting it.
 
 ## Official distribution
 

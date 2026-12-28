@@ -8,7 +8,7 @@ const source = readFileSync(new URL("./android_run.mjs", import.meta.url), "utf8
 const linkCheck = source.slice(source.indexOf("async function followLink("), source.indexOf("\nconst steps = {};"));
 const deepLink = "mobile6529://navigate/messages/encrypted";
 
-async function checkColdLink({ launchUrl, pathname = "/messages/encrypted", reject = false }) {
+async function checkColdLink({ launchUrl, pathname = "/messages", reject = false }) {
   let closed = false;
   const page = vm.createContext({
     location: { pathname },
@@ -27,7 +27,7 @@ async function checkColdLink({ launchUrl, pathname = "/messages/encrypted", reje
     },
   });
   const context = vm.createContext({
-    LINK_PATH: "/messages/encrypted",
+    URL,
     DEEP_LINK: deepLink,
     currentPath: async () => pathname,
     waitFor: async (_name, _timeout, check) => check(),
@@ -38,7 +38,8 @@ async function checkColdLink({ launchUrl, pathname = "/messages/encrypted", reje
       },
     }),
   });
-  vm.runInContext(linkCheck, context);
+  const redirect = source.slice(source.indexOf("const inputPath ="), source.indexOf("const PROBE ="));
+  vm.runInContext(redirect + linkCheck, context);
   const result = await context.followLink(100, true);
   assert.equal(closed, true, "release the DevTools connection on success or failure");
   return result;
@@ -49,6 +50,12 @@ test("a cold link needs native launch evidence as well as the destination page",
     assert.equal((await checkColdLink({ launchUrl })).ok, false);
   }
   assert.equal((await checkColdLink({ launchUrl: deepLink, pathname: "/" })).ok, false);
+});
+
+test("the legacy inbox link must reach the unified inbox exactly", async () => {
+  for (const pathname of ["/messages/encrypted", "/messages/new", "/messages-other"]) {
+    assert.equal((await checkColdLink({ launchUrl: deepLink, pathname })).ok, false);
+  }
 });
 
 test("a genuine cold launch passes without a warm-link appUrlOpen event", async () => {
