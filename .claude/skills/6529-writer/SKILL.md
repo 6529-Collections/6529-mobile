@@ -1,4 +1,7 @@
---- name: 6529-writer description: Write or edit any text in a 6529 repository (docs, READMEs, comments, error messages, commit messages, PR descriptions, interface strings, Wave posts, Museum labels and essays) to the shared 6529 writing guide, and check it before handing over. Use whenever a task adds or changes prose. ---
+---
+name: 6529-writer
+description: Write or edit any text in a 6529 repository (docs, READMEs, comments, error messages, commit messages, PR descriptions, interface strings, Wave posts, Museum labels and essays) to the shared 6529 writing guide, and check it before handing over. Use whenever a task adds or changes prose.
+---
 
 # 6529 Writer
 
@@ -6,24 +9,15 @@
 
 ## Before you write
 
-1. Find the voice of the file you are writing, the set of rules for its kind of text. Read
-   `.6529-writer.json` at the repository root: `voices` maps path patterns to voices, `json` maps
-   the string fields of JSON files to voices, and `default_voice` covers the rest (technical when
-   unset).
-2. Load the rules for that voice, one of developer, solidity, technical, interface, editorial and
-   curatorial:
+1. Find the voice of the file you are writing, the set of rules for its kind of text. Read `.6529-writer.json` at the repository root: `voices` maps path patterns to voices, `json` maps the string fields of JSON files to voices, and `default_voice` covers the rest (technical when unset).
+2. Load the rules for that voice, one of developer, solidity, technical, interface, editorial and curatorial:
 
    ```bash
    6529-writer guide --voice <voice>
    ```
 
-3. If the command is missing, install the release the repository pins, then run step 2 again. The
-   install needs Python 3.10 or later, git and pip.
-   1. Find the tag. In a workflow under `.github/workflows/`, it follows the `@` in the `uses:`
-      line that names `6529-Collections/6529-writer`, such as `v0.10.2`. A repository that runs
-      only the pre-commit hooks gives it as `rev:` in `.pre-commit-config.yaml`. A repository that
-      pins no release can use the tag of the latest release on the
-      [releases page](https://github.com/6529-Collections/6529-writer/releases).
+3. If the command is missing, install the release the repository pins, then run step 2 again. The install needs Python 3.10 or later, git and pip.
+   1. Find the tag. In a workflow under `.github/workflows/`, it follows the `@` in the `uses:` line that names `6529-Collections/6529-writer`, such as `v0.10.2`. A repository that runs only the pre-commit hooks gives it as `rev:` in `.pre-commit-config.yaml`. A repository that pins no release can use the tag of the latest release on the [releases page](https://github.com/6529-Collections/6529-writer/releases).
    2. Install that release:
 
       ```bash
@@ -32,10 +26,7 @@
 
 ## While you write
 
-- Say only what is true, and check each fact against its record: the code, the chain, the accession
-  file, the vote, the media. Never invent a fact to make a sentence specific. Write `[fact: what is
-  missing]` in its place and name each one in your hand-over: the text is not ready to publish until
-  a person fills it.
+- Say only what is true, and check each fact against its record: the code, the chain, the accession file, the vote, the media. Never invent a fact to make a sentence specific. Write `[fact: what is missing]` in its place and name each one in your hand-over: the text is not ready to publish until a person fills it.
 - Run every command you write down. Give numbers with the conditions they came from.
 - Open on a fact about the subject. No em dashes, no exclamation marks, no emoji.
 

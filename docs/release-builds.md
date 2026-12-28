@@ -12,6 +12,8 @@ The [origin checks](../.github/workflows/ios-origin-check.yml) run three simulat
 
 The unsigned build validates the Gradle wrapper, builds the production app bundle and checks debug APKs for both environments. The [unit tests](../.github/workflows/android-unit-tests.yml) run on the JVM. They verify that the staging reader tests run and stay out of the production suite.
 
+Android disables app backups and excludes app data from device transfers. Test a fresh sign-in on a new device. The source check verifies the manifest and both sets of exclusions.
+
 After Android preparation, run the JVM checks from the Android directory.
 
 ```sh

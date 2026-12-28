@@ -3,12 +3,26 @@
 import json
 import plistlib
 import re
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
 def require(condition, message):
     if not condition:
         raise SystemExit(message)
+
+
+main = Path("android/app/src/main")
+android_ns = "{http://schemas.android.com/apk/res/android}"
+app = ET.parse(main / "AndroidManifest.xml").find("application")
+for key in ("allowBackup", "fullBackupContent"):
+    require(app.get(android_ns + key) == "false", f"Android {key} must stay disabled")
+require(app.get(android_ns + "dataExtractionRules") == "@xml/data_extraction_rules", "Missing Android transfer policy")
+rules = ET.parse(main / "res/xml/data_extraction_rules.xml")
+domains = {"root", "file", "database", "sharedpref", "external", "device_root", "device_file", "device_database", "device_sharedpref"}
+for mode in ("cloud-backup", "device-transfer"):
+    excluded = {item.get("domain") for item in rules.findall(f"{mode}/exclude") if item.get("path") == "."}
+    require(domains <= excluded, f"Incomplete Android {mode} exclusions")
 
 
 for stage in ("production", "staging"):
