@@ -6,7 +6,9 @@ The word *reader* refers to the native code that makes this decision. The websit
 
 ## Where the code lives
 
-Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/crates/mobile/Cargo.toml) depends on `client-core` in the same repository. The `core6529_` names in the C interface remain for compatibility. Both functions come from 6529 Client.
+Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/crates/mobile/Cargo.toml) depends on `client-core` in the same repository.
+
+Client exports two C functions. `core6529_reader_matches_v1` compares the route to the pending tap. `core6529_reader_v2` lets the app poll for the prompt, confirm, collect the result or cancel. Both names retain their original prefix for compatibility.
 
 ```mermaid
 sequenceDiagram
@@ -41,8 +43,11 @@ This example targets an x86_64 emulator on a Linux x86_64 build host. It uses [C
 
 Start in the Mobile repository with the Android prerequisites installed. Set `ANDROID_NDK_HOME` to the Android NDK directory (tested with 28.2.13676358). Install Rust through rustup and follow [Client's build instructions](https://github.com/6529-Collections/6529-client/blob/b345593376787b00b8c2cf2f7e61ddfb85a6e353/README.md#build-and-try-it). Use an empty sibling directory for the Client checkout.
 
+The following script links the archive into the [JNI wrapper](../android/app/src/stagingDebug/cpp/reader.c) and checks both APKs. It runs in a separate shell so that a failed command stops the build and leaves your terminal open.
+
 ```sh
-set -eu
+sh -eu <<'BUILD'
+: "${ANDROID_NDK_HOME:?Set ANDROID_NDK_HOME to the NDK directory}"
 mobile="$PWD"
 npm ci --ignore-scripts
 npm run prepare:android
@@ -57,11 +62,7 @@ export CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER="$CC_x86_64_linux_android"
 export CARGO_TARGET_DIR="$PWD/target"
 cargo build --locked --release -p client-mobile --target x86_64-linux-android
 archive="$CARGO_TARGET_DIR/x86_64-linux-android/release/libclient_mobile.a"
-```
 
-Link the archive into the [JNI wrapper](../android/app/src/stagingDebug/cpp/reader.c) and build both debug variants. Run these commands in the same shell.
-
-```sh
 cd "$mobile/android"
 cpp=app/src/stagingDebug/cpp
 out=app/build/readerJni/x86_64
@@ -76,7 +77,11 @@ from pathlib import Path
 from zipfile import ZipFile
 
 for variant in ("staging", "production"):
-    apk, = Path("app/build/outputs/apk", variant, "debug").glob("*.apk")
+    folder = Path("app/build/outputs/apk", variant, "debug")
+    matches = sorted(folder.glob("*.apk"))
+    if len(matches) != 1:
+        raise SystemExit(f"Expected one APK in {folder}, found {matches}")
+    apk = matches[0]
     with ZipFile(apk) as package:
         found = [name for name in package.namelist() if "libseize_reader" in name]
     print(variant, found)
@@ -84,6 +89,7 @@ for variant in ("staging", "production"):
     if found != expected:
         raise SystemExit(f"Unexpected reader packaging in {apk}")
 PY
+BUILD
 ```
 
 The staging APK should contain `lib/x86_64/libseize_reader.so`. Production should print an empty list. The [Gradle project](../android/app/build.gradle) limits the extra library directory to staging debug. Keep generated archives and shared libraries out of Git.
@@ -92,7 +98,9 @@ The staging APK should contain `lib/x86_64/libseize_reader.so`. Production shoul
 
 The [Xcode project](../ios/App/App.xcodeproj/project.pbxproj) uses [DirectReader.h](../ios/App/App/DirectReader.h) in `Debug-Staging` when `SEIZE_STAGING_READER=YES`. Build `client-mobile` for the intended Apple target. A device and an Apple silicon simulator require different targets even though both use Arm processors.
 
-Xcode looks for the static library at `$(SRCROOT)/build/DirectReader/$(PLATFORM_NAME)/libclient_mobile.a`. Set `READER_ARCHIVE_YES` to use another path. The [public compile check](../scripts/ci/ios-origin-check/reader-compile.sh) substitutes a library that refuses requests. A passing check confirms that the Swift code builds against the interface. Testing a real account still requires the matching Rust archive and a native account provider.
+The [linker settings](https://github.com/6529-Collections/6529-mobile/blob/dc8e1764994781e51f46c595fe72ccf7a098ea63/ios/App/App.xcodeproj/project.pbxproj#L473-L478) expand `$(READER_ARCHIVE_$(SEIZE_STAGING_READER))` to `$(READER_ARCHIVE_YES)` when the switch is on. This setting defaults to `$(SRCROOT)/build/DirectReader/$(PLATFORM_NAME)/libclient_mobile.a`. Override `READER_ARCHIVE_YES` to use another path.
+
+The [public compile check](../scripts/ci/ios-origin-check/reader-compile.sh) substitutes a library that refuses requests. A passing check confirms that the Swift code builds against the interface. Testing a real account still requires the matching Rust archive and a native account provider.
 
 ## What to test on a device
 
