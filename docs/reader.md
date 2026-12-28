@@ -6,7 +6,7 @@ The word *reader* refers to the native code that makes this decision. The websit
 
 ## Where the code lives
 
-Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/crates/mobile/Cargo.toml) depends on `client-core` in the same repository.
+Mobile owns the notification, the active view and the consent prompt. [6529 Client](https://github.com/6529-Collections/6529-client/blob/c1be805ff131b29e73d0a2c3f17312bcb30ab2ef/docs/mobile.md) supplies the Rust library that tracks the account selection and checks access with the staging service. Its [client-mobile crate](https://github.com/6529-Collections/6529-client/blob/c1be805ff131b29e73d0a2c3f17312bcb30ab2ef/crates/mobile/Cargo.toml) depends on `client-core` in the same repository.
 
 Client exports two C functions. `core6529_reader_matches_v1` compares the route to the pending tap. `core6529_reader_v2` lets the app poll for the prompt, confirm, collect the result or cancel. Both names retain their original prefix for compatibility.
 
@@ -39,9 +39,9 @@ This is a limitation of the experiment. A production design needs to give people
 
 ## Build the Android bridge
 
-This example targets an x86_64 emulator on a Linux x86_64 build host. It uses [Client revision f818556](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/docs/mobile.md) to reproduce the experiment. Mobile has no automatic dependency on this revision. The [ordinary build](../README.md#build-the-app) needs neither Rust nor a Client checkout.
+This example targets an x86_64 emulator on a Linux x86_64 build host. It uses [Client revision c1be805](https://github.com/6529-Collections/6529-client/blob/c1be805ff131b29e73d0a2c3f17312bcb30ab2ef/docs/mobile.md) to reproduce the experiment. Mobile has no automatic dependency on this revision. The [ordinary build](../README.md#build-the-app) needs neither Rust nor a Client checkout.
 
-Start in the Mobile repository with the Android prerequisites installed. Set `ANDROID_NDK_HOME` to the Android NDK directory (tested with 28.2.13676358). Install Rust through rustup and follow [Client's build instructions](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/README.md#build-and-try-it). Use an empty sibling directory for the Client checkout.
+Start in the Mobile repository with the Android prerequisites installed. Set `ANDROID_NDK_HOME` to the Android NDK directory (tested with 28.2.13676358). Install Rust through rustup and follow [Client's build instructions](https://github.com/6529-Collections/6529-client/blob/c1be805ff131b29e73d0a2c3f17312bcb30ab2ef/README.md#build-and-try-it). Use an empty sibling directory for the Client checkout.
 
 The following script links the archive into the [JNI wrapper](../android/app/src/stagingDebug/cpp/reader.c) and checks both APKs. It runs in a separate shell so that a failed command stops the build and leaves your terminal open.
 
@@ -54,7 +54,7 @@ npm ci --ignore-scripts
 npm run prepare:android
 git clone https://github.com/6529-Collections/6529-client.git ../6529-client
 cd ../6529-client
-git checkout --detach f8185566a7c1abae548fe2560181e85b619f2232
+git checkout --detach c1be805ff131b29e73d0a2c3f17312bcb30ab2ef
 rustup target add x86_64-linux-android
 toolchain="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin"
 export CC_x86_64_linux_android="$toolchain/x86_64-linux-android26-clang"
@@ -107,4 +107,4 @@ The [public compile check](../scripts/ci/ios-origin-check/reader-compile.sh) sub
 
 With a dedicated staging account, open a notification for an accessible Wave and check the position after consent. Repeat with the prompt open while you change profiles, sign out or put the app in the background. A cancelled or stale operation must never open the previous account's destination. Check that declining the prompt does not give the same tap to another handler.
 
-See [Client's account and route tests](https://github.com/6529-Collections/6529-client/blob/f8185566a7c1abae548fe2560181e85b619f2232/docs/mobile.md#run-the-tests) for the corresponding library checks. The [Mobile test guide](release-builds.md) covers the platform suites that run without an account.
+See [Client's account and route tests](https://github.com/6529-Collections/6529-client/blob/c1be805ff131b29e73d0a2c3f17312bcb30ab2ef/docs/mobile.md#run-the-tests) for the corresponding library checks. The [Mobile test guide](release-builds.md) covers the platform suites that run without an account.

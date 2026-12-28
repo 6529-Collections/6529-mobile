@@ -1,10 +1,19 @@
 # 6529 Mobile
 
-6529 Mobile is the iOS and Android app for the [6529 network](https://6529.io). Today, when you open a Wave on your phone, the [6529 website](https://github.com/6529-Collections/6529seize-frontend) fetches the conversation from the 6529 API and draws it inside the app. The native app handles the initial link and gives the website access to push notifications, device storage and the system share sheet.
+6529 Mobile is the iOS and Android application for the [6529 network](https://6529.io).
 
-Our goal is for the members of a Wave to be able to run their own communications network. On a phone, that means keeping a local history and exchanging signed messages with other members. The group would be able to do both without relying on a server operated by 6529.
+Today, 6529 Mobile uses Capacitor to run the [6529 website](https://github.com/6529-Collections/6529seize-frontend) inside a native application. The website provides the user interface and communicates with the 6529 API. The native application provides access to device capabilities such as push notifications, secure storage and file sharing.
 
-The hard part is what happens while the app is closed. Two people can use the same Wave every day and never have their phones online at the same time. They need a way to leave messages for one another without giving whoever holds the messages the power to decide who belongs to the Wave or what its members said.
+Our goal is to migrate 6529 Mobile towards a locally running client that can participate directly in the 6529 network, independently of infrastructure operated by 6529.io.
+
+The proposed architecture builds on two other open-source projects.
+
+- [6529 Client](https://github.com/6529-Collections/6529-client) provides the shared Rust implementation of the network's client-side functionality, including local storage, message verification, synchronization and encryption.
+- [6529 P2P](https://github.com/6529-Collections/6529-p2p) explores how participants can communicate directly with one another and through independently operated relays.
+
+Ultimately, the members of a Wave should be able to operate their own communications network, choose their own clients and infrastructure, and retain their identities, keys and conversation history if they change infrastructure providers.
+
+Mobile introduces a particular constraint into this design. Unlike a desktop computer or a server, a phone cannot be assumed to remain online or to keep an application running in the background. Two people can participate in the same Wave every day without ever being online simultaneously. The architecture must accommodate this without requiring either participant to depend on a particular intermediary.
 
 [How the app works](#how-the-app-works) · [Peer delivery](#peer-delivery-on-a-phone) · [Implementation status](#implementation-status) · [Build](#build-the-app) · [Tests](#tests) · [Source guide](#source-guide)
 
