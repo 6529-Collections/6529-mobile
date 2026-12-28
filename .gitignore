@@ -1,0 +1,114 @@
+
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+
+# IDEs and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Compiled output
+dist/
+tmp/
+out-tsc/
+
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Environment variables
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Cordova
+# The app loads https://6529.io; only the bundled offline page
+# (server.errorPath) is tracked in the web assets directory.
+/www/*
+!/www/offline.html
+/plugins
+/platforms
+
+# Misc
+.sass-cache/
+connect.lock/
+coverage/
+libpeerconnection.log
+testem.log
+typings/
+
+# System Files
+.DS_Store
+Thumbs.db
+
+# Xcode
+*.pbxuser
+!default.pbxuser
+*.mode1v3
+!default.mode1v3
+*.mode2v3
+!default.mode2v3
+*.perspectivev3
+!default.perspectivev3
+xcuserdata/
+*.xccheckout
+*.moved-aside
+DerivedData
+*.hmap
+*.ipa
+*.xcuserstate
+project.xcworkspace
+
+# Gradle files
+.gradle/
+build/
+
+# Android Studio
+*.iml
+.idea
+#.idea/workspace.xml - remove # and delete .idea if it better suit your needs.
+.gradle
+local.properties
+
+# iOS
+ios/App/build/
+ios/App/archives/
+ios/App/Pods/
+ios/DerivedData/
+
+# Android
+android/app/build/
+android/.gradle/
+android/build/
+
+# General
+*.lock
+# Pins the CocoaPods versions for store builds (see docs/release-builds.md)
+!ios/App/Podfile.lock
+*.xcuserstate
+
+# Local builds, signing files and test output
+.env.*
+*.keystore
+*.jks
+*.p12
+*.p8
+*.pem
+*.mobileprovision
+*.aab
+*.a
+*.so
+*.dSYM/
+*.xcarchive/
+*.xcframework/
+__pycache__/
+.codex/
