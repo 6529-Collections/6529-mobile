@@ -1,0 +1,91 @@
+name: Android unit tests
+
+# Runs the JVM unit tests of the shell's own Android code (the app plugins,
+# such as MediaSave) on pull requests to main.
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  unit-tests:
+    name: JVM unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      # Capacitor 8 compiles with Java 21 (android/app/capacitor.build.gradle).
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Validate the Gradle wrapper
+        uses: gradle/actions/wrapper-validation@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      # The Gradle project includes Capacitor's Android libraries from
+      # node_modules.
+      - name: Install packages from package-lock.json
+        run: npm ci --ignore-scripts
+
+      - name: Prepare the web assets folder
+        run: |
+          # Capacitor needs a www folder even though the app loads its server URL.
+          if [ ! -f www/index.html ]; then
+            mkdir -p www
+            printf '<!doctype html><title>6529</title>\n' > www/index.html
+            echo "www/index.html is not committed; using a one-line placeholder page."
+          fi
+
+      - name: Sync the Android project
+        run: npx cap sync android
+
+      - name: Run the unit tests
+        working-directory: android
+        run: ./gradlew --no-daemon --stacktrace :app:testProductionDebugUnitTest :app:testStagingDebugUnitTest
+
+      - name: Verify staging reader test discovery
+        working-directory: android
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          root = Path("app/build/test-results")
+          for name, minimum in (("WaveReaderTest", 35), ("NativeWaveInboxTest", 13), ("WaveTapQueueTest", 27),
+                                ("NativeAccountSlotTest", 8), ("NativeAccountCallbackTest", 3)):
+              report = "TEST-com.core6529.app." + name + ".xml"
+              suite = ET.parse(root / "testStagingDebugUnitTest" / report).getroot()
+              if int(suite.attrib["tests"]) < minimum or any(int(suite.attrib[tag]) for tag in ("skipped", "failures", "errors")):
+                  raise SystemExit("Incomplete staging reader coverage in " + name)
+              if (root / "testProductionDebugUnitTest" / report).exists():
+                  raise SystemExit("Unexpected production reader suite " + name)
+          PY
+
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: android-unit-test-report
+          path: |
+            android/app/build/reports/tests/testProductionDebugUnitTest/
+            android/app/build/reports/tests/testStagingDebugUnitTest/
+          if-no-files-found: ignore

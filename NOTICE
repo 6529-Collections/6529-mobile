@@ -1,0 +1,10 @@
+6529 Mobile
+Copyright 2026 The 6529 Mobile Authors
+
+The Apache License, Version 2.0 covers the source in this repository.
+Section 6 reserves the 6529 name, glyph and other trademarks. A build
+from this source carries no endorsement from 6529.
+
+Dependencies retain their own licenses. The hosted website and the optional
+6529 Core library are separate components. This repository contains neither
+the website bundle nor the Core binary.

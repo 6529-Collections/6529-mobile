@@ -1,0 +1,22 @@
+{
+  "appId": "com.core6529.app",
+  "appName": "6529 Mobile",
+  "backgroundColor": "#000000",
+  "appendUserAgent": "6529Mobile/1.5",
+  "server": {
+    "url": "https://6529.io",
+    "errorPath": "offline.html"
+  },
+  "android": {
+    "scheme": "mobile6529"
+  },
+  "ios": {
+    "scheme": "mobile6529"
+  },
+  "plugins": {
+    "Share": {},
+    "PushNotifications": {
+      "presentationOptions": ["badge", "sound", "alert"]
+    }
+  }
+}

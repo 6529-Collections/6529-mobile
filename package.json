@@ -1,0 +1,81 @@
+{
+  "name": "6529-mobile",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "remove:ios": "rm -rf ios",
+    "remove:android": "rm -rf android",
+    "init": "npm install && npm run sync",
+    "setup": "npm run init && npx cap add ios && npx cap add android",
+    "generate-assets": "capacitor-assets generate --iconBackgroundColor '#000000' --splashBackgroundColor '#000000' --android --ios",
+    "sync": "npx cap sync",
+    "sync:ios": "npx cap sync ios",
+    "update:pods": "cd ios/App && pod install && cd ../..",
+    "check:version": "node scripts/check-app-version.js",
+    "prepare:ios": "node scripts/mobile.js ios production prepare",
+    "dev:ios": "node scripts/mobile.js ios production run",
+    "build:ios": "npm run prepare:ios && npx cap build ios",
+    "sync:android": "npx cap sync android",
+    "prepare:android": "node scripts/mobile.js android production prepare",
+    "dev:android": "node scripts/mobile.js android production run",
+    "build:android:debug": "npm run prepare:android && node scripts/build-android.js --type=APK",
+    "build:android:release": "npm run prepare:android && node scripts/build-android.js --type=AAB",
+    "open:ios": "npx cap open ios",
+    "open:android": "npx cap open android",
+    "pack:ios": "npm run build:ios && npx cap sync ios",
+    "pack:android": "npm run build:android:release:production && npx cap sync android",
+    "dev:ios:production": "node scripts/mobile.js ios production run",
+    "build:ios:production": "node scripts/mobile.js ios production build",
+    "dev:ios:staging": "node scripts/mobile.js ios staging run",
+    "build:ios:staging": "node scripts/mobile.js ios staging build",
+    "prepare:android:production": "node scripts/mobile.js android production prepare",
+    "dev:android:production": "node scripts/mobile.js android production run",
+    "build:android:debug:production": "node scripts/mobile.js android production apk",
+    "build:android:release:production": "node scripts/mobile.js android production aab",
+    "prepare:android:staging": "node scripts/mobile.js android staging prepare",
+    "dev:android:staging": "node scripts/mobile.js android staging run",
+    "build:android:debug:staging": "node scripts/mobile.js android staging apk",
+    "build:android:release:staging": "node scripts/mobile.js android staging aab",
+    "check:environments": "python3 scripts/check-build-environments.py",
+    "test:build-tools": "node --test scripts/test-build-tools.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "Apache-2.0",
+  "description": "",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/barcode-scanner": "3.1.0",
+    "@capacitor/core": "^8.7.1",
+    "@capacitor/device": "^8.0.0",
+    "@capacitor/filesystem": "^8.0.0",
+    "@capacitor/ios": "^8.7.1",
+    "@capacitor/keyboard": "^8.0.0",
+    "@capacitor/push-notifications": "^8.0.0",
+    "@capacitor/share": "^8.0.0",
+    "capacitor-secure-storage-plugin": "0.13.0",
+    "dotenv": "^16.4.5"
+  },
+  "devDependencies": {
+    "@capawesome/capacitor-assets": "4.0.0",
+    "@capacitor/cli": "^8.7.1"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "rimraf": {
+        "glob": "15.0.5"
+      }
+    },
+    "css-select": {
+      "css-what": "8.1.0",
+      "domutils": "4.1.1"
+    },
+    "@trapezedev/project": {
+      "xcode": "4.0.0"
+    }
+  }
+}

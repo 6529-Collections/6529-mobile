@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:name="com.core6529.app.StageWaveApplication">
+        <!-- Keep the target before the alias after merging the main manifest. -->
+        <activity android:name="com.core6529.app.MainActivity" />
+        <activity-alias
+            android:name="com.core6529.app.NativeWaveTap"
+            android:targetActivity="com.core6529.app.MainActivity"
+            android:exported="false" />
+    </application>
+</manifest>

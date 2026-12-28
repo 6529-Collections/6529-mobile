@@ -1,0 +1,5 @@
+{
+    global: Java_com_core6529_app_StageWaveReader_reader;
+            Java_com_core6529_app_StageWaveReader_matchesRoute;
+    local: *;
+};

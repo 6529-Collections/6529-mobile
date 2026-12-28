@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="dark" />
+    <title>Can’t connect · 6529</title>
+    <!--
+      Bundled with the app and shown by Capacitor (server.errorPath) when
+      https://6529.io cannot be reached. Keep it self-contained: no network
+      requests, no external fonts, images or scripts.
+    -->
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        box-sizing: border-box;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right))
+          max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        background: #000;
+        color: #fff;
+        font-family: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI", Roboto, sans-serif;
+        text-align: center;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        max-width: 22rem;
+      }
+      h1 {
+        margin: 0 0 0.75rem;
+        font-size: 1.375rem;
+        font-weight: 600;
+        line-height: 1.3;
+      }
+      p {
+        margin: 0 0 1.5rem;
+        color: #d4d4d4;
+        font-size: 1rem;
+        line-height: 1.5;
+      }
+      button {
+        min-width: 10rem;
+        min-height: 48px;
+        padding: 0.75rem 1.5rem;
+        border: 0;
+        border-radius: 0.5rem;
+        background: #fff;
+        color: #000;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:active {
+        background: #d4d4d4;
+      }
+      button:focus-visible {
+        outline: 3px solid #fff;
+        outline-offset: 3px;
+      }
+      #status {
+        min-height: 1.5em;
+        margin: 1rem 0 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Can’t connect to 6529</h1>
+      <p>Check your internet connection, then try again.</p>
+      <button type="button" id="retry">Try again</button>
+      <p id="status" role="status"></p>
+    </main>
+    <script>
+      (function () {
+        var home = "https://6529.io/";
+        var status = document.getElementById("status");
+
+        function retry() {
+          status.textContent = "Connecting…";
+          window.location.replace(home);
+        }
+
+        document.getElementById("retry").addEventListener("click", retry);
+        // Try again on its own as soon as the device reports a connection.
+        window.addEventListener("online", retry);
+      })();
+    </script>
+  </body>
+</html>

@@ -1,0 +1,137 @@
+apply plugin: 'com.android.application'
+
+// Keep Java's namespace stable; only the installed app identity changes.
+def stagingConfigFile = rootProject.file('../config/staging.json')
+def stagingConfig = new groovy.json.JsonSlurper().parse(stagingConfigFile)
+
+android {
+    namespace = "com.core6529.app"
+    compileSdk = rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "com.core6529.app"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode 15
+        versionName "1.5"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    sourceSets {
+        // The native reader is never packaged in production or release builds.
+        maybeCreate('testStagingDebug').java.srcDir('src/test/reader')
+        if (providers.gradleProperty('stagingReader').orNull == 'true') {
+            maybeCreate('stagingDebug').jniLibs.srcDir(project.layout.buildDirectory.dir('readerJni'))
+        }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    flavorDimensions 'environment'
+    productFlavors {
+        production {
+            dimension 'environment'
+            buildConfigField 'String', 'APP_URL_SCHEME', '"mobile6529"'
+            manifestPlaceholders = [appUrlScheme: 'mobile6529', legacyAppUrlScheme: 'mobile6529']
+        }
+        staging {
+            dimension 'environment'
+            applicationId stagingConfig.appId
+            buildConfigField 'String', 'APP_URL_SCHEME', '"' + stagingConfig.android.scheme + '"'
+            // Browser URLs use lowercase schemes; retain the original for native callers.
+            manifestPlaceholders = [
+                appUrlScheme: stagingConfig.android.scheme.toLowerCase(java.util.Locale.ROOT),
+                legacyAppUrlScheme: stagingConfig.android.scheme
+            ]
+        }
+    }
+    buildTypes {
+        release {
+            // R8 code shrinking and optimization, plus removal of unused resources.
+            // Keep rules for Capacitor and the plugins live in proguard-rules.pro.
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+}
+
+// Generate a flavor overlay from the shared Capacitor config. In particular,
+// staging inherits the current user-agent version and offline-page settings.
+// Register it as a generated source so Gradle runs it before merging assets.
+abstract class GenerateMobileConfig extends DefaultTask {
+    @InputFile abstract RegularFileProperty getBaseConfig()
+    @InputFile abstract RegularFileProperty getOverrides()
+    @Input abstract Property<String> getEnvironmentName()
+    @OutputDirectory abstract DirectoryProperty getOutputDirectory()
+
+    @TaskAction
+    void generate() {
+        def config = new groovy.json.JsonSlurper().parse(baseConfig.get().asFile)
+        if (environmentName.get() == 'staging') {
+            new groovy.json.JsonSlurper().parse(overrides.get().asFile).each { key, value ->
+                config[key] = value instanceof Map ? (config[key] ?: [:]) + value : value
+            }
+        }
+        def directory = outputDirectory.get().asFile
+        directory.mkdirs()
+        new File(directory, 'capacitor.config.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)) + '\n'
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def environment = variant.productFlavors.find { it.first == 'environment' }.second
+        def generateConfig = tasks.register("generate${variant.name.capitalize()}MobileConfig", GenerateMobileConfig) {
+            baseConfig.set(rootProject.layout.projectDirectory.file('../capacitor.config.json'))
+            overrides.set(stagingConfigFile)
+            environmentName.set(environment)
+            outputDirectory.set(layout.buildDirectory.dir("generated/mobileConfig/${variant.name}"))
+        }
+        variant.sources.assets.addGeneratedSourceDirectory(generateConfig, { it.outputDirectory })
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+// @capacitor/barcode-scanner depends on ML Kit's bundled barcode model, which
+// links the model and its native library into the app for every ABI. The
+// website always asks the plugin for its ZXing scanner on Android, so ML Kit
+// is not used. Swap in the Google Play services variant: same API, about
+// 200 KB instead of 2.4 MB per device, and it only downloads its model if the
+// ML Kit scanner is ever started.
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        substitute module('com.google.mlkit:barcode-scanning') using module('com.google.android.gms:play-services-mlkit-barcode-scanning:18.3.1') because 'the ML Kit scanner is unused; keep it available without bundling its model'
+    }
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}
