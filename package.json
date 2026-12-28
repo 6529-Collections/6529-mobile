@@ -61,7 +61,7 @@
     "dotenv": "^16.4.5"
   },
   "devDependencies": {
-    "@capawesome/capacitor-assets": "4.0.0",
+    "@capawesome/capacitor-assets": "5.0.1",
     "@capacitor/cli": "^8.7.1"
   },
   "overrides": {
