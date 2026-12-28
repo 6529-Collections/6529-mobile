@@ -2,7 +2,7 @@
 
 6529 Mobile runs [6529.io](https://6529.io) in a Capacitor app for iOS and Android. This repository contains the native projects, plugins, launch artwork and offline page. The [website](https://github.com/6529-Collections/6529seize-frontend) supplies the live interface.
 
-Use a simulator or a separate test device. A local build uses the same app identifiers as the store builds. Installing it on a phone with the official app can conflict with that installation. The public Firebase samples cannot deliver official push notifications.
+Use a simulator or a separate test device. A local build uses the same app identifiers as the store builds. Installing it on a phone with the official app can conflict with that installation. The public Firebase samples cannot deliver official push notifications. With a sample project, iOS skips Firebase startup and reports that push registration is unavailable.
 
 ## Build the app
 

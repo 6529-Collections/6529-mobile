@@ -8,8 +8,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     var window: UIWindow?
 
+    private let usesSampleFirebase = FirebaseOptions.defaultOptions()?.projectID?.hasPrefix("demo-6529-") == true
+
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        FirebaseApp.configure()
+        // Public builds have no messaging service. Firebase rejects placeholder keys.
+        if !usesSampleFirebase {
+            FirebaseApp.configure()
+        }
         return true
     }
 
@@ -49,6 +54,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+      guard !usesSampleFirebase else {
+          let error = NSError(
+              domain: "com.core6529.app.notifications",
+              code: 1,
+              userInfo: [NSLocalizedDescriptionKey: "Push notifications are unavailable with the sample Firebase configuration."]
+          )
+          NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
+          return
+      }
       Messaging.messaging().apnsToken = deviceToken
       Messaging.messaging().token(completion: { (token, error) in
         if let error = error {
