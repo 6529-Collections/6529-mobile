@@ -318,6 +318,7 @@
 			inputPaths = (
 				"$(SRCROOT)/../../scripts/configure-ios-build.py",
 				"$(SRCROOT)/../../config/staging.json",
+				"$(SRCROOT)/../../www/offline.html",
 				"$(SRCROOT)/App/capacitor.config.json",
 				"$(SRCROOT)/App/GoogleService-Info.plist",
 				"$(SRCROOT)/../../config/firebase/staging/GoogleService-Info.plist",
@@ -327,6 +328,7 @@
 			);
 			outputPaths = (
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/capacitor.config.json",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/public/offline.html",
 				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/GoogleService-Info.plist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;

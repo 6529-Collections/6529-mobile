@@ -65,6 +65,7 @@ android {
 abstract class GenerateMobileConfig extends DefaultTask {
     @InputFile abstract RegularFileProperty getBaseConfig()
     @InputFile abstract RegularFileProperty getOverrides()
+    @InputFile abstract RegularFileProperty getOfflinePage()
     @Input abstract Property<String> getEnvironmentName()
     @OutputDirectory abstract DirectoryProperty getOutputDirectory()
 
@@ -79,6 +80,16 @@ abstract class GenerateMobileConfig extends DefaultTask {
         def directory = outputDirectory.get().asFile
         directory.mkdirs()
         new File(directory, 'capacitor.config.json').text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(config)) + '\n'
+        // The offline page is bundled with the app, so its retry button needs
+        // the address of the website that this build opens.
+        def page = offlinePage.get().asFile.getText('UTF-8')
+        def home = 'var home = "https://6529.io/";'
+        if (page.count(home) != 1) {
+            throw new GradleException('www/offline.html must set its home address once')
+        }
+        def publicDirectory = new File(directory, 'public')
+        publicDirectory.mkdirs()
+        new File(publicDirectory, 'offline.html').setText(page.replace(home, 'var home = "' + config.server.url + '/";'), 'UTF-8')
     }
 }
 
@@ -88,6 +99,7 @@ androidComponents {
         def generateConfig = tasks.register("generate${variant.name.capitalize()}MobileConfig", GenerateMobileConfig) {
             baseConfig.set(rootProject.layout.projectDirectory.file('../capacitor.config.json'))
             overrides.set(stagingConfigFile)
+            offlinePage.set(rootProject.layout.projectDirectory.file('../www/offline.html'))
             environmentName.set(environment)
             outputDirectory.set(layout.buildDirectory.dir("generated/mobileConfig/${variant.name}"))
         }
