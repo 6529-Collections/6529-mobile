@@ -130,7 +130,7 @@ jobs:
           codesign --verify --verbose "$APP"
           ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/ios-sim-app.zip"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2ee-ios-sim-app
           path: ${{ runner.temp }}/ios-sim-app.zip
@@ -203,7 +203,7 @@ jobs:
         if: always()
         run: grep -h -E "e2ee-probe|Opening launch link|Loading app|WebView load|error" "$RUNNER_TEMP"/out/app-*.log | tail -n 60 || true
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: e2ee-webview-check-ios-latest
@@ -307,7 +307,7 @@ jobs:
             echo "The iOS $LEGACY_IOS simulator runtime could not be installed on this runner, so nothing ran. See the step log."
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: e2ee-webview-check-ios-16.4
@@ -449,7 +449,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/out"
           cp "$RUNNER_TEMP/emulator.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: e2ee-webview-check-android-${{ matrix.api }}
