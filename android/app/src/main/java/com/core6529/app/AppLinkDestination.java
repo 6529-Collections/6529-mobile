@@ -28,7 +28,7 @@ final class AppLinkDestination {
     private static final String SHARE_CONNECTION = "share-connection";
     private static final String SHARE_CONNECTION_PATH = "/accept-connection-sharing";
 
-    // Routes the website never sends app links to (EXCLUDED_ROUTES in its
+    // Routes the website never sends app links to (MOBILE_APP_EXCLUDED_ROUTES in its
     // helpers/mobileAppLinks.ts). Left to the website's handler.
     private static final String[] EXCLUDED_ROUTES = {
         "/open-mobile",
@@ -39,6 +39,7 @@ final class AppLinkDestination {
         "/tools/app-wallets",
         "/auth",
         "/api",
+        "/tools/api",
     };
 
     // RFC 3986 path, query and fragment characters, percent escapes included.

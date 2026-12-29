@@ -21,7 +21,7 @@ enum AppLinkDestination {
     private static let shareConnection = "share-connection"
     private static let shareConnectionPath = "/accept-connection-sharing"
 
-    /// Routes the website never sends app links to (`EXCLUDED_ROUTES` in its
+    /// Routes the website never sends app links to (`MOBILE_APP_EXCLUDED_ROUTES` in its
     /// `helpers/mobileAppLinks.ts`). Left to the website's handler.
     private static let excludedRoutes = [
         "/open-mobile",
@@ -31,7 +31,8 @@ enum AppLinkDestination {
         "/app-wallets",
         "/tools/app-wallets",
         "/auth",
-        "/api"
+        "/api",
+        "/tools/api"
     ]
 
     // RFC 3986 path, query and fragment characters, percent escapes included.
