@@ -26,6 +26,16 @@ def capacitor_config(environment, config):
     return config
 
 
+def offline_page(config):
+    # The page is bundled with the app, so its retry button needs the address
+    # of the website that this build opens.
+    page = (ROOT / "www/offline.html").read_text(encoding="utf-8")
+    home = 'var home = "https://6529.io/";'
+    if page.count(home) != 1:
+        raise ValueError("www/offline.html must set its home address once")
+    return page.replace(home, f'var home = "{config["server"]["url"]}/";')
+
+
 def configure(environment, synchronized_config, destination):
     config = capacitor_config(environment, json.loads(synchronized_config.read_text()))
     firebase = ROOT / (
@@ -39,6 +49,8 @@ def configure(environment, synchronized_config, destination):
         raise ValueError(f"Firebase bundle identifier does not match {config['appId']}")
     destination.mkdir(parents=True, exist_ok=True)
     (destination / "capacitor.config.json").write_text(json.dumps(config, indent=2) + "\n")
+    (destination / "public").mkdir(exist_ok=True)
+    (destination / "public/offline.html").write_text(offline_page(config), encoding="utf-8")
     shutil.copyfile(firebase, destination / "GoogleService-Info.plist")
     print(f"Bundled {environment}: {config['appId']} → {config['server']['url']}")
 

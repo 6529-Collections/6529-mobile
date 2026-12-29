@@ -118,3 +118,21 @@ test("legacy APK signing resolves a relative keystore path from the repository r
   assert(calls[0].args.includes("--androidreleasetype=APK"));
   assert(calls[0].args.includes(`--keystorepath=${path.join(root, "test keys/upload.keystore")}`));
 });
+
+for (const environment of ["production", "staging"]) {
+  test(`the ${environment} iOS offline page retries that app's own website`, () => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), "offline-page-"));
+    try {
+      const result = spawnSync("python3", ["scripts/configure-ios-build.py", environment, "capacitor.config.json", directory], {
+        cwd: path.resolve(__dirname, ".."),
+        encoding: "utf8",
+      });
+      assert.equal(result.status, 0, result.stderr);
+      const config = JSON.parse(fs.readFileSync(path.join(directory, "capacitor.config.json"), "utf8"));
+      const page = fs.readFileSync(path.join(directory, "public/offline.html"), "utf8");
+      assert.ok(page.includes(`var home = "${config.server.url}/";`));
+    } finally {
+      fs.rmSync(directory, { recursive: true, force: true });
+    }
+  });
+}

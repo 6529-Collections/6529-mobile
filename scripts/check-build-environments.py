@@ -29,9 +29,11 @@ def check(platform, environment, artifact):
     scheme = expected[platform]["scheme"]
     if platform == "ios":
         config = json.loads((artifact / "capacitor.config.json").read_text())
+        offline_page = (artifact / "public/offline.html").read_text(encoding="utf-8")
     else:
         with zipfile.ZipFile(artifact) as package:
             config = json.loads(package.read("assets/capacitor.config.json"))
+            offline_page = package.read("assets/public/offline.html").decode("utf-8")
     require(config["appId"] == expected["appId"], "Wrong Capacitor app identity")
     require(config["appName"] == expected["appName"], "Wrong Capacitor app name")
     for section in ("server", "ios", "android"):
@@ -40,6 +42,8 @@ def check(platform, environment, artifact):
     require(config[platform]["scheme"] == scheme, "Wrong Capacitor scheme")
     require(config.get("appendUserAgent") == base.get("appendUserAgent"), "User-agent version changed")
     require(config["server"].get("errorPath") == base["server"].get("errorPath"), "Offline page setting changed")
+    home = f'var home = "{config["server"]["url"]}/";'
+    require(home in offline_page, "Offline page retries the wrong website")
     require(config.get("plugins") == base.get("plugins"), "Shared plugin configuration changed")
 
     if platform == "ios":
